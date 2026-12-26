@@ -2,13 +2,14 @@
 -- BandPath IELTS Practice Platform - Initial Database Schema & RLS Policies
 -- Migration: 0001_initial_schema.sql
 -- =============================================================================
+-- IMPORTANT: Zero IELTS practice content is seeded here. Only schema, security
+-- policies, triggers, and non-content configuration (XP amounts, badge rules,
+-- default conversion table).
+-- =============================================================================
 
--- Enable required extensions
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
--- =============================================================================
 -- 1. PROFILES
--- =============================================================================
 CREATE TABLE IF NOT EXISTS public.profiles (
   id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   full_name TEXT,
@@ -29,23 +30,19 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- =============================================================================
 -- 2. CONFIGURABLE BAND CONVERSION TABLES
--- =============================================================================
 CREATE TABLE IF NOT EXISTS public.band_conversion_tables (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   module TEXT NOT NULL CHECK (module IN ('reading', 'listening')),
   test_type TEXT NOT NULL CHECK (test_type IN ('academic', 'general_training')),
   name TEXT NOT NULL,
   is_default BOOLEAN NOT NULL DEFAULT FALSE,
-  mapping JSONB NOT NULL, -- e.g. [{"min": 39, "max": 40, "band": 9.0}, ...]
+  mapping JSONB NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- =============================================================================
 -- 3. IELTS READING MODULE
--- =============================================================================
 CREATE TABLE IF NOT EXISTS public.reading_tests (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   title TEXT NOT NULL,
@@ -95,17 +92,17 @@ CREATE TABLE IF NOT EXISTS public.reading_questions (
   ),
   question_group_instructions TEXT,
   question_text TEXT NOT NULL,
-  options JSONB, -- choices/headings/table metadata for rendering
+  options JSONB,
   image_url TEXT,
   question_order INTEGER NOT NULL CHECK (question_order >= 1),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE (passage_id, question_order)
 );
 
--- Separate answer key table so students CANNOT read answers via REST API before submitting.
+-- Separate table keeps answer keys strictly hidden from students before submission.
 CREATE TABLE IF NOT EXISTS public.reading_answer_keys (
   question_id UUID PRIMARY KEY REFERENCES public.reading_questions(id) ON DELETE CASCADE,
-  correct_answer JSONB NOT NULL, -- supports string or array of accepted answers
+  correct_answer JSONB NOT NULL,
   explanation TEXT,
   passage_reference TEXT,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -140,20 +137,18 @@ CREATE TABLE IF NOT EXISTS public.reading_responses (
   UNIQUE (attempt_id, question_id)
 );
 
--- =============================================================================
 -- 4. IELTS WRITING MODULE
--- =============================================================================
 CREATE TABLE IF NOT EXISTS public.writing_tasks (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   title TEXT NOT NULL,
   task_type TEXT NOT NULL CHECK (task_type IN ('task_1', 'task_2')),
   test_type TEXT NOT NULL CHECK (test_type IN ('academic', 'general_training')),
-  category TEXT NOT NULL, -- e.g. line_graph, bar_chart, formal_letter, opinion_essay
+  category TEXT NOT NULL,
   prompt TEXT NOT NULL,
   instructions TEXT,
   image_url TEXT,
   minimum_words INTEGER NOT NULL DEFAULT 150,
-  suggested_duration INTEGER NOT NULL DEFAULT 20, -- minutes
+  suggested_duration INTEGER NOT NULL DEFAULT 20,
   difficulty TEXT NOT NULL DEFAULT 'intermediate' CHECK (difficulty IN ('beginner', 'intermediate', 'advanced')),
   is_published BOOLEAN NOT NULL DEFAULT FALSE,
   created_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
@@ -183,20 +178,18 @@ CREATE TABLE IF NOT EXISTS public.writing_evaluations (
   lexical_resource NUMERIC(2,1) CHECK (lexical_resource >= 0 AND lexical_resource <= 9),
   grammatical_accuracy NUMERIC(2,1) CHECK (grammatical_accuracy >= 0 AND grammatical_accuracy <= 9),
   estimated_overall_band NUMERIC(2,1) CHECK (estimated_overall_band >= 0 AND estimated_overall_band <= 9),
-  feedback JSONB NOT NULL DEFAULT '{}'::jsonb, -- strengths, weaknesses, grammar_corrections, vocabulary_suggestions, improved_sentences
+  feedback JSONB NOT NULL DEFAULT '{}'::jsonb,
   evaluated_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- =============================================================================
 -- 5. STUDY ACTIVITY & STREAK SYSTEM
--- =============================================================================
 CREATE TABLE IF NOT EXISTS public.study_sessions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
   module TEXT NOT NULL CHECK (module IN ('reading', 'writing', 'listening', 'speaking')),
-  activity_type TEXT NOT NULL, -- e.g. reading_test, writing_task, practice_session
-  reference_id TEXT, -- idempotency key (e.g. attempt id or submission id)
+  activity_type TEXT NOT NULL,
+  reference_id TEXT,
   started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   ended_at TIMESTAMPTZ,
   duration_seconds INTEGER NOT NULL DEFAULT 0 CHECK (duration_seconds >= 0),
@@ -231,9 +224,7 @@ CREATE TABLE IF NOT EXISTS public.user_streaks (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- =============================================================================
 -- 6. REWARDS, XP & ACHIEVEMENTS
--- =============================================================================
 CREATE TABLE IF NOT EXISTS public.reward_config (
   action_key TEXT PRIMARY KEY,
   xp_amount INTEGER NOT NULL CHECK (xp_amount >= 0),
@@ -265,7 +256,7 @@ CREATE TABLE IF NOT EXISTS public.achievements (
   name TEXT NOT NULL,
   description TEXT NOT NULL,
   icon TEXT NOT NULL DEFAULT 'trophy',
-  achievement_type TEXT NOT NULL, -- sessions_count, reading_count, writing_count, streak_days, perfect_reading, night_study
+  achievement_type TEXT NOT NULL,
   requirement_value INTEGER NOT NULL DEFAULT 1,
   xp_reward INTEGER NOT NULL DEFAULT 0,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -279,9 +270,7 @@ CREATE TABLE IF NOT EXISTS public.user_achievements (
   UNIQUE (user_id, achievement_id)
 );
 
--- =============================================================================
 -- 7. NOTIFICATIONS
--- =============================================================================
 CREATE TABLE IF NOT EXISTS public.notifications (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
@@ -295,9 +284,7 @@ CREATE TABLE IF NOT EXISTS public.notifications (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- =============================================================================
 -- 8. INDEXES
--- =============================================================================
 CREATE INDEX IF NOT EXISTS idx_reading_passages_test_id ON public.reading_passages(test_id);
 CREATE INDEX IF NOT EXISTS idx_reading_questions_passage_id ON public.reading_questions(passage_id);
 CREATE INDEX IF NOT EXISTS idx_reading_attempts_user_id ON public.reading_attempts(user_id, started_at DESC);
@@ -310,9 +297,7 @@ CREATE INDEX IF NOT EXISTS idx_daily_activity_user_date ON public.daily_activity
 CREATE INDEX IF NOT EXISTS idx_reward_transactions_user_id ON public.reward_transactions(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_notifications_user_unread ON public.notifications(user_id, is_read, created_at DESC);
 
--- =============================================================================
 -- 9. HELPER FUNCTIONS & TRIGGERS
--- =============================================================================
 CREATE OR REPLACE FUNCTION public.set_updated_at()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -336,7 +321,6 @@ AS $$
   );
 $$;
 
--- Prevent non-admin users from escalating their own role column
 CREATE OR REPLACE FUNCTION public.prevent_role_escalation()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -356,7 +340,6 @@ CREATE TRIGGER trg_profiles_prevent_role_escalation
   BEFORE UPDATE ON public.profiles
   FOR EACH ROW EXECUTE FUNCTION public.prevent_role_escalation();
 
--- Auto-create profile, streak, rewards, and welcome notification on first sign-in
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -373,13 +356,8 @@ BEGIN
   )
   ON CONFLICT (id) DO NOTHING;
 
-  INSERT INTO public.user_streaks (user_id)
-  VALUES (NEW.id)
-  ON CONFLICT (user_id) DO NOTHING;
-
-  INSERT INTO public.user_rewards (user_id)
-  VALUES (NEW.id)
-  ON CONFLICT (user_id) DO NOTHING;
+  INSERT INTO public.user_streaks (user_id) VALUES (NEW.id) ON CONFLICT (user_id) DO NOTHING;
+  INSERT INTO public.user_rewards (user_id) VALUES (NEW.id) ON CONFLICT (user_id) DO NOTHING;
 
   INSERT INTO public.notifications (user_id, title, message, notification_type, action_url)
   VALUES (
@@ -399,31 +377,22 @@ CREATE TRIGGER on_auth_user_created
   AFTER INSERT ON auth.users
   FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
 
--- Attach updated_at triggers
 DROP TRIGGER IF EXISTS trg_profiles_updated_at ON public.profiles;
 CREATE TRIGGER trg_profiles_updated_at BEFORE UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
-
 DROP TRIGGER IF EXISTS trg_reading_tests_updated_at ON public.reading_tests;
 CREATE TRIGGER trg_reading_tests_updated_at BEFORE UPDATE ON public.reading_tests FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
-
 DROP TRIGGER IF EXISTS trg_reading_attempts_updated_at ON public.reading_attempts;
 CREATE TRIGGER trg_reading_attempts_updated_at BEFORE UPDATE ON public.reading_attempts FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
-
 DROP TRIGGER IF EXISTS trg_reading_responses_updated_at ON public.reading_responses;
 CREATE TRIGGER trg_reading_responses_updated_at BEFORE UPDATE ON public.reading_responses FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
-
 DROP TRIGGER IF EXISTS trg_writing_tasks_updated_at ON public.writing_tasks;
 CREATE TRIGGER trg_writing_tasks_updated_at BEFORE UPDATE ON public.writing_tasks FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
-
 DROP TRIGGER IF EXISTS trg_writing_submissions_updated_at ON public.writing_submissions;
 CREATE TRIGGER trg_writing_submissions_updated_at BEFORE UPDATE ON public.writing_submissions FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
-
 DROP TRIGGER IF EXISTS trg_daily_activity_updated_at ON public.daily_activity;
 CREATE TRIGGER trg_daily_activity_updated_at BEFORE UPDATE ON public.daily_activity FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
--- =============================================================================
 -- 10. ROW LEVEL SECURITY (RLS)
--- =============================================================================
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.band_conversion_tables ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.reading_tests ENABLE ROW LEVEL SECURITY;
@@ -445,218 +414,67 @@ ALTER TABLE public.achievements ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.user_achievements ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
 
--- Profiles
-CREATE POLICY "Users can view own profile or admin all"
-  ON public.profiles FOR SELECT
-  USING (auth.uid() = id OR public.is_admin());
+CREATE POLICY "Users can view own profile or admin all" ON public.profiles FOR SELECT USING (auth.uid() = id OR public.is_admin());
+CREATE POLICY "Users can update own profile" ON public.profiles FOR UPDATE USING (auth.uid() = id) WITH CHECK (auth.uid() = id);
 
-CREATE POLICY "Users can update own profile"
-  ON public.profiles FOR UPDATE
-  USING (auth.uid() = id)
-  WITH CHECK (auth.uid() = id);
+CREATE POLICY "Authenticated users read band conversion tables" ON public.band_conversion_tables FOR SELECT TO authenticated USING (true);
+CREATE POLICY "Admins manage band conversion tables" ON public.band_conversion_tables FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
 
--- Band conversion tables (readable by authenticated users, managed by admins)
-CREATE POLICY "Authenticated users read band conversion tables"
-  ON public.band_conversion_tables FOR SELECT
-  TO authenticated
-  USING (true);
+CREATE POLICY "Users read published reading tests" ON public.reading_tests FOR SELECT USING (is_published = true OR public.is_admin());
+CREATE POLICY "Admins manage reading tests" ON public.reading_tests FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
 
-CREATE POLICY "Admins manage band conversion tables"
-  ON public.band_conversion_tables FOR ALL
-  USING (public.is_admin())
-  WITH CHECK (public.is_admin());
+CREATE POLICY "Users read passages of published tests" ON public.reading_passages FOR SELECT
+  USING (EXISTS (SELECT 1 FROM public.reading_tests rt WHERE rt.id = test_id AND (rt.is_published = true OR public.is_admin())));
+CREATE POLICY "Admins manage reading passages" ON public.reading_passages FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
 
--- Reading tests, passages, questions
-CREATE POLICY "Users read published reading tests"
-  ON public.reading_tests FOR SELECT
-  USING (is_published = true OR public.is_admin());
+CREATE POLICY "Users read questions of published tests" ON public.reading_questions FOR SELECT
+  USING (EXISTS (SELECT 1 FROM public.reading_passages rp JOIN public.reading_tests rt ON rt.id = rp.test_id WHERE rp.id = passage_id AND (rt.is_published = true OR public.is_admin())));
+CREATE POLICY "Admins manage reading questions" ON public.reading_questions FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
 
-CREATE POLICY "Admins manage reading tests"
-  ON public.reading_tests FOR ALL
-  USING (public.is_admin())
-  WITH CHECK (public.is_admin());
+CREATE POLICY "Only admins access answer keys directly" ON public.reading_answer_keys FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
 
-CREATE POLICY "Users read passages of published tests"
-  ON public.reading_passages FOR SELECT
-  USING (
-    EXISTS (
-      SELECT 1 FROM public.reading_tests rt
-      WHERE rt.id = test_id AND (rt.is_published = true OR public.is_admin())
-    )
-  );
+CREATE POLICY "Users read own reading attempts" ON public.reading_attempts FOR SELECT USING (auth.uid() = user_id OR public.is_admin());
+CREATE POLICY "Users create own reading attempts" ON public.reading_attempts FOR INSERT WITH CHECK (auth.uid() = user_id AND status = 'in_progress');
+CREATE POLICY "Users update own in-progress reading attempts" ON public.reading_attempts FOR UPDATE USING (auth.uid() = user_id AND status = 'in_progress') WITH CHECK (auth.uid() = user_id AND status = 'in_progress');
 
-CREATE POLICY "Admins manage reading passages"
-  ON public.reading_passages FOR ALL
-  USING (public.is_admin())
-  WITH CHECK (public.is_admin());
+CREATE POLICY "Users read own reading responses" ON public.reading_responses FOR SELECT
+  USING (EXISTS (SELECT 1 FROM public.reading_attempts ra WHERE ra.id = attempt_id AND (ra.user_id = auth.uid() OR public.is_admin())));
+CREATE POLICY "Users upsert own responses while attempt in progress" ON public.reading_responses FOR INSERT
+  WITH CHECK (EXISTS (SELECT 1 FROM public.reading_attempts ra WHERE ra.id = attempt_id AND ra.user_id = auth.uid() AND ra.status = 'in_progress'));
+CREATE POLICY "Users update own responses while attempt in progress" ON public.reading_responses FOR UPDATE
+  USING (EXISTS (SELECT 1 FROM public.reading_attempts ra WHERE ra.id = attempt_id AND ra.user_id = auth.uid() AND ra.status = 'in_progress'))
+  WITH CHECK (EXISTS (SELECT 1 FROM public.reading_attempts ra WHERE ra.id = attempt_id AND ra.user_id = auth.uid() AND ra.status = 'in_progress'));
 
-CREATE POLICY "Users read questions of published tests"
-  ON public.reading_questions FOR SELECT
-  USING (
-    EXISTS (
-      SELECT 1 FROM public.reading_passages rp
-      JOIN public.reading_tests rt ON rt.id = rp.test_id
-      WHERE rp.id = passage_id AND (rt.is_published = true OR public.is_admin())
-    )
-  );
+CREATE POLICY "Users read published writing tasks" ON public.writing_tasks FOR SELECT USING (is_published = true OR public.is_admin());
+CREATE POLICY "Admins manage writing tasks" ON public.writing_tasks FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
 
-CREATE POLICY "Admins manage reading questions"
-  ON public.reading_questions FOR ALL
-  USING (public.is_admin())
-  WITH CHECK (public.is_admin());
+CREATE POLICY "Users read own writing submissions" ON public.writing_submissions FOR SELECT USING (auth.uid() = user_id OR public.is_admin());
+CREATE POLICY "Users create own writing drafts" ON public.writing_submissions FOR INSERT WITH CHECK (auth.uid() = user_id AND status = 'draft');
+CREATE POLICY "Users update own writing drafts" ON public.writing_submissions FOR UPDATE USING (auth.uid() = user_id AND status = 'draft') WITH CHECK (auth.uid() = user_id AND status = 'draft');
+CREATE POLICY "Users delete own writing drafts" ON public.writing_submissions FOR DELETE USING (auth.uid() = user_id AND status = 'draft');
 
--- Answer keys strictly restricted to admins (scoring & review happen via SECURITY DEFINER RPC)
-CREATE POLICY "Only admins access answer keys directly"
-  ON public.reading_answer_keys FOR ALL
-  USING (public.is_admin())
-  WITH CHECK (public.is_admin());
+CREATE POLICY "Users read own writing evaluations" ON public.writing_evaluations FOR SELECT
+  USING (EXISTS (SELECT 1 FROM public.writing_submissions ws WHERE ws.id = submission_id AND (ws.user_id = auth.uid() OR public.is_admin())));
+CREATE POLICY "Admins manage writing evaluations" ON public.writing_evaluations FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
 
--- Reading attempts & responses (owned by user)
-CREATE POLICY "Users read own reading attempts"
-  ON public.reading_attempts FOR SELECT
-  USING (auth.uid() = user_id OR public.is_admin());
+CREATE POLICY "Users read own study sessions" ON public.study_sessions FOR SELECT USING (auth.uid() = user_id OR public.is_admin());
+CREATE POLICY "Users read own daily activity" ON public.daily_activity FOR SELECT USING (auth.uid() = user_id OR public.is_admin());
+CREATE POLICY "Users read own streaks" ON public.user_streaks FOR SELECT USING (auth.uid() = user_id OR public.is_admin());
 
-CREATE POLICY "Users create own reading attempts"
-  ON public.reading_attempts FOR INSERT
-  WITH CHECK (auth.uid() = user_id AND status = 'in_progress');
+CREATE POLICY "Authenticated users read reward config" ON public.reward_config FOR SELECT TO authenticated USING (true);
+CREATE POLICY "Admins manage reward config" ON public.reward_config FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
 
-CREATE POLICY "Users update own in-progress reading attempts"
-  ON public.reading_attempts FOR UPDATE
-  USING (auth.uid() = user_id AND status = 'in_progress')
-  WITH CHECK (auth.uid() = user_id AND status = 'in_progress');
+CREATE POLICY "Users read own rewards" ON public.user_rewards FOR SELECT USING (auth.uid() = user_id OR public.is_admin());
+CREATE POLICY "Users read own reward transactions" ON public.reward_transactions FOR SELECT USING (auth.uid() = user_id OR public.is_admin());
 
-CREATE POLICY "Users read own reading responses"
-  ON public.reading_responses FOR SELECT
-  USING (
-    EXISTS (
-      SELECT 1 FROM public.reading_attempts ra
-      WHERE ra.id = attempt_id AND (ra.user_id = auth.uid() OR public.is_admin())
-    )
-  );
+CREATE POLICY "Authenticated users read achievements catalog" ON public.achievements FOR SELECT TO authenticated USING (true);
+CREATE POLICY "Admins manage achievements catalog" ON public.achievements FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+CREATE POLICY "Users read own unlocked achievements" ON public.user_achievements FOR SELECT USING (auth.uid() = user_id OR public.is_admin());
 
-CREATE POLICY "Users upsert own responses while attempt in progress"
-  ON public.reading_responses FOR INSERT
-  WITH CHECK (
-    EXISTS (
-      SELECT 1 FROM public.reading_attempts ra
-      WHERE ra.id = attempt_id AND ra.user_id = auth.uid() AND ra.status = 'in_progress'
-    )
-  );
+CREATE POLICY "Users read own notifications" ON public.notifications FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "Users update own notifications" ON public.notifications FOR UPDATE USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 
-CREATE POLICY "Users update own responses while attempt in progress"
-  ON public.reading_responses FOR UPDATE
-  USING (
-    EXISTS (
-      SELECT 1 FROM public.reading_attempts ra
-      WHERE ra.id = attempt_id AND ra.user_id = auth.uid() AND ra.status = 'in_progress'
-    )
-  )
-  WITH CHECK (
-    EXISTS (
-      SELECT 1 FROM public.reading_attempts ra
-      WHERE ra.id = attempt_id AND ra.user_id = auth.uid() AND ra.status = 'in_progress'
-    )
-  );
-
--- Writing tasks, submissions, evaluations
-CREATE POLICY "Users read published writing tasks"
-  ON public.writing_tasks FOR SELECT
-  USING (is_published = true OR public.is_admin());
-
-CREATE POLICY "Admins manage writing tasks"
-  ON public.writing_tasks FOR ALL
-  USING (public.is_admin())
-  WITH CHECK (public.is_admin());
-
-CREATE POLICY "Users read own writing submissions"
-  ON public.writing_submissions FOR SELECT
-  USING (auth.uid() = user_id OR public.is_admin());
-
-CREATE POLICY "Users create own writing drafts"
-  ON public.writing_submissions FOR INSERT
-  WITH CHECK (auth.uid() = user_id AND status = 'draft');
-
-CREATE POLICY "Users update own writing drafts"
-  ON public.writing_submissions FOR UPDATE
-  USING (auth.uid() = user_id AND status = 'draft')
-  WITH CHECK (auth.uid() = user_id AND status = 'draft');
-
-CREATE POLICY "Users delete own writing drafts"
-  ON public.writing_submissions FOR DELETE
-  USING (auth.uid() = user_id AND status = 'draft');
-
-CREATE POLICY "Users read own writing evaluations"
-  ON public.writing_evaluations FOR SELECT
-  USING (
-    EXISTS (
-      SELECT 1 FROM public.writing_submissions ws
-      WHERE ws.id = submission_id AND (ws.user_id = auth.uid() OR public.is_admin())
-    )
-  );
-
-CREATE POLICY "Admins manage writing evaluations"
-  ON public.writing_evaluations FOR ALL
-  USING (public.is_admin())
-  WITH CHECK (public.is_admin());
-
--- Activity, streaks, rewards (read-only for owners; mutated exclusively via SECURITY DEFINER functions)
-CREATE POLICY "Users read own study sessions"
-  ON public.study_sessions FOR SELECT
-  USING (auth.uid() = user_id OR public.is_admin());
-
-CREATE POLICY "Users read own daily activity"
-  ON public.daily_activity FOR SELECT
-  USING (auth.uid() = user_id OR public.is_admin());
-
-CREATE POLICY "Users read own streaks"
-  ON public.user_streaks FOR SELECT
-  USING (auth.uid() = user_id OR public.is_admin());
-
-CREATE POLICY "Authenticated users read reward config"
-  ON public.reward_config FOR SELECT
-  TO authenticated
-  USING (true);
-
-CREATE POLICY "Admins manage reward config"
-  ON public.reward_config FOR ALL
-  USING (public.is_admin())
-  WITH CHECK (public.is_admin());
-
-CREATE POLICY "Users read own rewards"
-  ON public.user_rewards FOR SELECT
-  USING (auth.uid() = user_id OR public.is_admin());
-
-CREATE POLICY "Users read own reward transactions"
-  ON public.reward_transactions FOR SELECT
-  USING (auth.uid() = user_id OR public.is_admin());
-
-CREATE POLICY "Authenticated users read achievements catalog"
-  ON public.achievements FOR SELECT
-  TO authenticated
-  USING (true);
-
-CREATE POLICY "Admins manage achievements catalog"
-  ON public.achievements FOR ALL
-  USING (public.is_admin())
-  WITH CHECK (public.is_admin());
-
-CREATE POLICY "Users read own unlocked achievements"
-  ON public.user_achievements FOR SELECT
-  USING (auth.uid() = user_id OR public.is_admin());
-
--- Notifications (owner can read and mark read)
-CREATE POLICY "Users read own notifications"
-  ON public.notifications FOR SELECT
-  USING (auth.uid() = user_id);
-
-CREATE POLICY "Users update own notifications"
-  ON public.notifications FOR UPDATE
-  USING (auth.uid() = user_id)
-  WITH CHECK (auth.uid() = user_id);
-
--- =============================================================================
--- 11. DEFAULT REFERENCE DATA (NON-USER CONFIG ONLY)
--- =============================================================================
+-- 11. DEFAULT REFERENCE CONFIG (ZERO IELTS CONTENT)
 INSERT INTO public.reward_config (action_key, xp_amount, description) VALUES
   ('reading_completed', 50, 'Complete an IELTS Reading test'),
   ('writing_completed', 50, 'Submit an IELTS Writing task'),
@@ -668,27 +486,9 @@ ON CONFLICT (action_key) DO NOTHING;
 
 INSERT INTO public.band_conversion_tables (module, test_type, name, is_default, mapping)
 SELECT 'reading', 'academic', 'Standard Academic Reading Conversion (40 Questions)', true,
-  '[
-    {"min":39,"max":40,"band":9.0},
-    {"min":37,"max":38,"band":8.5},
-    {"min":35,"max":36,"band":8.0},
-    {"min":33,"max":34,"band":7.5},
-    {"min":30,"max":32,"band":7.0},
-    {"min":27,"max":29,"band":6.5},
-    {"min":23,"max":26,"band":6.0},
-    {"min":19,"max":22,"band":5.5},
-    {"min":15,"max":18,"band":5.0},
-    {"min":13,"max":14,"band":4.5},
-    {"min":10,"max":12,"band":4.0},
-    {"min":8,"max":9,"band":3.5},
-    {"min":6,"max":7,"band":3.0},
-    {"min":4,"max":5,"band":2.5},
-    {"min":1,"max":3,"band":2.0},
-    {"min":0,"max":0,"band":0.0}
-  ]'::jsonb
+  '[{"min":39,"max":40,"band":9.0},{"min":37,"max":38,"band":8.5},{"min":35,"max":36,"band":8.0},{"min":33,"max":34,"band":7.5},{"min":30,"max":32,"band":7.0},{"min":27,"max":29,"band":6.5},{"min":23,"max":26,"band":6.0},{"min":19,"max":22,"band":5.5},{"min":15,"max":18,"band":5.0},{"min":13,"max":14,"band":4.5},{"min":10,"max":12,"band":4.0},{"min":8,"max":9,"band":3.5},{"min":6,"max":7,"band":3.0},{"min":4,"max":5,"band":2.5},{"min":1,"max":3,"band":2.0},{"min":0,"max":0,"band":0.0}]'::jsonb
 WHERE NOT EXISTS (
-  SELECT 1 FROM public.band_conversion_tables
-  WHERE module = 'reading' AND test_type = 'academic' AND is_default = true
+  SELECT 1 FROM public.band_conversion_tables WHERE module = 'reading' AND test_type = 'academic' AND is_default = true
 );
 
 INSERT INTO public.achievements (slug, name, description, icon, achievement_type, requirement_value, xp_reward) VALUES
@@ -701,24 +501,3 @@ INSERT INTO public.achievements (slug, name, description, icon, achievement_type
   ('night_owl', 'Night Owl', 'Complete a study session between 10 PM and 4 AM.', 'moon', 'night_study', 1, 40),
   ('perfect_score', 'Perfect Score', 'Achieve full marks on a reading test.', 'trophy', 'perfect_reading', 1, 200)
 ON CONFLICT (slug) DO NOTHING;
-
--- =============================================================================
--- 12. STORAGE BUCKET POLICIES (Run after creating buckets in Supabase Dashboard)
--- =============================================================================
--- Create two buckets in Supabase Storage:
---   1. "avatars" (public)
---   2. "writing-assets" (public)
--- Example RLS policies (uncomment once buckets exist):
---
--- CREATE POLICY "Users upload own avatar" ON storage.objects
---   FOR INSERT TO authenticated
---   WITH CHECK (bucket_id = 'avatars' AND (storage.foldername(name))[1] = auth.uid()::text);
---
--- CREATE POLICY "Users update own avatar" ON storage.objects
---   FOR UPDATE TO authenticated
---   USING (bucket_id = 'avatars' AND (storage.foldername(name))[1] = auth.uid()::text);
---
--- CREATE POLICY "Admins manage writing assets" ON storage.objects
---   FOR ALL TO authenticated
---   USING (bucket_id = 'writing-assets' AND public.is_admin())
---   WITH CHECK (bucket_id = 'writing-assets' AND public.is_admin());

@@ -6,7 +6,7 @@ export async function GET(request) {
   const code = searchParams.get('code');
   const errorParam = searchParams.get('error');
   const rawNext = searchParams.get('next') || '/dashboard';
-  // Only permit internal relative redirects to prevent open-redirect vulnerabilities.
+  // Prevent open redirects
   const next = rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '/dashboard';
 
   if (errorParam) {

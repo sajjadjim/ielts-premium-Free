@@ -6,11 +6,13 @@ import { Card } from '@/components/ui/card';
 import { GoogleSignInButton } from '@/components/auth/google-sign-in-button';
 import { isSupabaseConfigured } from '@/lib/supabase/server';
 
+export const dynamic = 'force-dynamic';
+
 const ERROR_MESSAGES = {
   auth_callback_failed:
     'We could not complete your Google sign-in. Please try again.',
   config_missing:
-    'Supabase environment variables are not configured yet. Copy .env.example to .env.local and add your Supabase project URL and anon key.',
+    'Supabase environment variables are not configured yet. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY to .env.local.',
   access_denied:
     'Google sign-in was cancelled. You can try again whenever you are ready.',
 };
