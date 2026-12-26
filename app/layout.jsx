@@ -22,6 +22,15 @@ export const metadata = {
   },
   description:
     'Prepare for IELTS Academic Reading and Writing with timed mock tests, distraction-free writing editors, daily study streaks, analytics, and XP rewards. Free to use.',
+  icons: {
+    icon: [
+      { url: '/favicon-32x32.png', sizes: '32x32', type: 'image/png' },
+      { url: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/favicon.png', type: 'image/png' },
+    ],
+    shortcut: ['/favicon-32x32.png'],
+    apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+  },
 };
 
 export default function RootLayout({ children }) {
