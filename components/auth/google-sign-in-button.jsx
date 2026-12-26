@@ -1,49 +1,73 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { signInWithPopup, signOut } from 'firebase/auth';
 import { Loader2 } from 'lucide-react';
-import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
+import {
+  createGoogleProvider,
+  getFirebaseAuth,
+  isFirebaseConfigured,
+} from '@/lib/firebase/client';
 import { Button } from '@/components/ui/button';
 
 export function GoogleSignInButton({ nextPath = '/dashboard' }) {
+  const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   const handleGoogleSignIn = async () => {
     setError('');
-    if (!isSupabaseConfigured()) {
+    if (!isFirebaseConfigured()) {
       setError(
-        'Supabase environment variables are not configured yet. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY to .env.local.'
+        'Firebase Auth is not configured yet. Add NEXT_PUBLIC_FIREBASE_* values to .env.local.'
       );
       return;
     }
 
     try {
       setLoading(true);
-      const supabase = createClient();
-      const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || window.location.origin;
+      const auth = getFirebaseAuth();
+      const provider = createGoogleProvider();
+      const result = await signInWithPopup(auth, provider);
+      const idToken = await result.user.getIdToken(true);
+
+      const res = await fetch('/api/auth/firebase-session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        await signOut(auth).catch(() => {});
+        setError(data?.error || 'Could not establish a verified session.');
+        setLoading(false);
+        return;
+      }
+
       const safeNext =
         nextPath && nextPath.startsWith('/') && !nextPath.startsWith('//')
           ? nextPath
           : '/dashboard';
-      const redirectTo = `${siteUrl}/auth/callback?next=${encodeURIComponent(safeNext)}`;
-
-      const { error: authError } = await supabase.auth.signInWithOAuth({
-        provider: 'google',
-        options: {
-          redirectTo,
-          queryParams: {
-            prompt: 'select_account',
-          },
-        },
-      });
-
-      if (authError) {
-        setError(authError.message || 'Unable to start Google sign-in.');
-        setLoading(false);
-      }
+      router.replace(safeNext);
+      router.refresh();
     } catch (err) {
-      setError(err?.message || 'Unexpected error while signing in with Google.');
+      if (err?.code === 'auth/popup-closed-by-user') {
+        setError('Google sign-in window was closed before completing.');
+      } else if (err?.code === 'auth/popup-blocked') {
+        setError('Popup was blocked by your browser. Please allow popups and try again.');
+      } else if (err?.code === 'auth/operation-not-allowed') {
+        setError(
+          'Google sign-in is not enabled in Firebase Console yet. Go to Firebase Console → Authentication → Sign-in method → Enable Google.'
+        );
+      } else if (err?.code === 'auth/unauthorized-domain') {
+        setError(
+          'This domain is not authorized in Firebase Auth. Add it under Authentication → Settings → Authorized domains.'
+        );
+      } else {
+        setError(err?.message || 'Unexpected error while signing in with Google.');
+      }
       setLoading(false);
     }
   };
@@ -67,7 +91,7 @@ export function GoogleSignInButton({ nextPath = '/dashboard' }) {
             <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
           </svg>
         )}
-        <span>{loading ? 'Redirecting to Google...' : 'Continue with Google'}</span>
+        <span>{loading ? 'Signing in with Google...' : 'Continue with Google'}</span>
       </Button>
 
       {error && (

@@ -1,55 +1,43 @@
 # BandPath — Free IELTS Practice Platform
 
-Modern, full-stack IELTS preparation web application built with **Next.js (App Router, JavaScript)**, **Tailwind CSS**, **Recharts**, and **Supabase** (`qicndufzkorzfeyszmqz`).
+Modern, full-stack IELTS preparation platform using:
+- **Frontend:** Next.js 15 (App Router, JavaScript), React 19, Tailwind CSS, Lucide React, Recharts
+- **Authentication:** **Firebase Auth** (Google Sign-In, Project: `ielts-premium`) verified cryptographically via Google's public JWKS (`jose`)
+- **Database & Storage:** **Supabase** (PostgreSQL + Third-Party Auth + RLS + Storage, Project: `qicndufzkorzfeyszmqz`)
 
-> **Important:** All IELTS learning materials (Reading passages, questions, answer keys, explanations, Writing prompts, charts/diagrams, and PDF study resources) are strictly **admin-provided only**. No practice content is generated or seeded automatically.
+> **Important:** All IELTS learning materials (Reading passages, questions, answer keys, explanations, Writing prompts, charts/diagrams, and PDF resources) are strictly **admin-provided only**.
 
-## Setup Instructions
+## Quick Setup Checklist
 
-### 1. Install Dependencies
+### 1. Environment Variables (`.env.local` already configured)
+- `NEXT_PUBLIC_SUPABASE_URL` & `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+- `NEXT_PUBLIC_FIREBASE_*` (from `ielts-premium`)
 
-```bash
-npm install
+### 2. Enable Google Sign-In in Firebase Console
+1. Go to **Firebase Console → Project `ielts-premium` → Authentication → Sign-in method**.
+2. Click **Google** → **Enable** → Select a support email → **Save**.
+3. Under **Authentication → Settings → Authorized domains**, ensure `localhost` (and your production domain) is listed.
+
+### 3. Connect Firebase Auth to Supabase (Third-Party Auth)
+1. Go to **Supabase Dashboard → Project `qicndufzkorzfeyszmqz` → Authentication → Third-Party Auth**.
+2. Click **Add Provider → Firebase**.
+3. Enter Firebase Project ID: `ielts-premium`.
+
+### 4. Run Database Migrations (in order)
+In **Supabase Dashboard → SQL Editor**, execute:
+1. `supabase/migrations/0001_initial_schema.sql`
+2. `supabase/migrations/0002_cms_and_resource_library.sql`
+3. `supabase/migrations/0003_reading_scoring_and_activity_rpc.sql`
+4. `supabase/migrations/0004_firebase_auth_migration.sql` (converts user IDs to `TEXT` and binds RLS to `auth.jwt() ->> 'sub'`)
+5. *(Optional draft)* `supabase/imports/british_council_reading_test_1.sql`
+
+### 5. Grant Admin Access
+After signing in once with Google, promote yourself to admin:
+```sql
+UPDATE public.profiles SET role = 'admin' WHERE email = 'your-email@gmail.com';
 ```
 
-### 2. Environment Variables
-
-`.env.local` is already configured with your Supabase project credentials (`qicndufzkorzfeyszmqz`):
-
-```env
-NEXT_PUBLIC_SUPABASE_URL=https://qicndufzkorzfeyszmqz.supabase.co
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_PzCGNu4nRzzSCidMqph25A_dKuvPqO8
-NEXT_PUBLIC_SITE_URL=http://localhost:3000
-```
-
-### 3. Push Database Migrations
-
-Run both migration files in **Supabase SQL Editor** (or link via Supabase CLI):
-
-```bash
-supabase login
-supabase link --project-ref qicndufzkorzfeyszmqz
-supabase db push
-```
-
-Migration files:
-- `supabase/migrations/0001_initial_schema.sql`
-- `supabase/migrations/0002_cms_and_resource_library.sql`
-
-### 4. Configure Google OAuth & Storage in Supabase
-
-1. **Authentication → Providers → Google:** Enable Google with your OAuth 2.0 Client ID/Secret and redirect URI `https://qicndufzkorzfeyszmqz.supabase.co/auth/v1/callback`.
-2. **Authentication → URL Configuration:** Add `http://localhost:3000/auth/callback` to Redirect URLs.
-3. **Storage:** Create:
-   - Private bucket (`Public: OFF`): `ielts-resources`
-   - Public buckets: `avatars`, `reading-assets`, `writing-assets`, `resource-thumbnails`
-4. After your first Google sign-in, promote yourself to admin:
-   ```sql
-   UPDATE public.profiles SET role = 'admin' WHERE email = 'your-email@gmail.com';
-   ```
-
-### 5. Run the Development Server
-
+### 6. Start the App
 ```bash
 npm run dev
 ```

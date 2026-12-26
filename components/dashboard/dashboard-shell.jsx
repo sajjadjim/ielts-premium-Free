@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { signOut as firebaseSignOut } from 'firebase/auth';
 import {
   Activity,
   Award,
@@ -22,6 +23,7 @@ import {
   X,
   CheckCheck,
 } from 'lucide-react';
+import { getFirebaseAuth, isFirebaseConfigured } from '@/lib/firebase/client';
 import { BrandLogo } from '@/components/ui/brand-logo';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { Avatar } from '@/components/ui/avatar';
@@ -94,7 +96,13 @@ export function DashboardShell({
   const isAdmin = profile?.role === 'admin';
 
   const handleSignOut = async () => {
-    await signOutAction();
+    try {
+      if (isFirebaseConfigured()) {
+        await firebaseSignOut(getFirebaseAuth()).catch(() => {});
+      }
+    } finally {
+      await signOutAction();
+    }
   };
 
   const renderNavSection = (title, items) => (

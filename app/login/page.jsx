@@ -80,7 +80,7 @@ export default async function LoginPage({ searchParams }) {
               </p>
               <p className="flex items-center gap-2">
                 <ShieldCheck className="h-3.5 w-3.5 text-primary shrink-0" />
-                No passwords stored. Secured with Supabase Auth &amp; RLS.
+                Google sign-in via Firebase Auth · Data secured with Supabase RLS.
               </p>
             </div>
 

@@ -1,5 +1,6 @@
 import { requireUser } from '@/lib/services/auth.service';
 import { DashboardShell } from '@/components/dashboard/dashboard-shell';
+import { FirebaseTokenSync } from '@/components/providers/firebase-token-sync';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,13 +22,16 @@ export default async function DashboardLayout({ children }) {
   ]);
 
   return (
-    <DashboardShell
-      user={user}
-      profile={profile}
-      unreadNotifications={unreadRes.count || 0}
-      recentNotifications={recentRes.data || []}
-    >
-      {children}
-    </DashboardShell>
+    <>
+      <FirebaseTokenSync />
+      <DashboardShell
+        user={user}
+        profile={profile}
+        unreadNotifications={unreadRes.count || 0}
+        recentNotifications={recentRes.data || []}
+      >
+        {children}
+      </DashboardShell>
+    </>
   );
 }
