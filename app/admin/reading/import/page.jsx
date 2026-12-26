@@ -12,14 +12,32 @@ export default async function ReadingImportPage({ searchParams }) {
   const { supabase } = await requireAdmin();
 
   let dbWarning = null;
-  const { error: schemaCheckErr } = await supabase
+  const { error: schemaCheckErr, status: httpStatus } = await supabase
     .from('reading_import_jobs')
     .select('id', { count: 'exact', head: true });
 
   if (schemaCheckErr) {
-    dbWarning = /relation .* does not exist/i.test(schemaCheckErr.message || '')
-      ? 'Database tables are not created in Supabase yet. Copy and run supabase/ALL_IN_ONE_MIGRATIONS.sql in your Supabase Dashboard → SQL Editor before saving.'
-      : `Supabase check warning: ${schemaCheckErr.message}. Confirm Firebase Third-Party Auth (project ID: ielts-premium) is added under Supabase → Authentication → Third-Party Auth.`;
+    const errDetail = [
+      schemaCheckErr.message,
+      schemaCheckErr.code && `code: ${schemaCheckErr.code}`,
+      schemaCheckErr.hint,
+      httpStatus && `HTTP ${httpStatus}`,
+    ]
+      .filter(Boolean)
+      .join(' | ');
+
+    if (
+      /relation .* does not exist/i.test(schemaCheckErr.message || '') ||
+      schemaCheckErr.code === '42P01' ||
+      schemaCheckErr.code === 'PGRST205'
+    ) {
+      dbWarning =
+        'Database tables are not created in Supabase yet. Paste and run supabase/ALL_IN_ONE_MIGRATIONS.sql in Supabase Dashboard → SQL Editor.';
+    } else if (httpStatus === 401 || /jwt|unauth|jws|signature/i.test(errDetail)) {
+      dbWarning = `Supabase rejected the Firebase login token (${errDetail || 'HTTP 401'}). Go to Supabase Dashboard → Authentication → Third-Party Auth → Add Provider → Firebase and enter Project ID: ielts-premium.`;
+    } else {
+      dbWarning = `Supabase check warning (${errDetail || 'no details'}). Confirm (1) supabase/ALL_IN_ONE_MIGRATIONS.sql has been run, and (2) Firebase Project ID "ielts-premium" is added under Supabase → Authentication → Third-Party Auth.`;
+    }
   }
 
   let initialJob = null;

@@ -95,22 +95,25 @@ export default async function ReadingTestsListPage({ searchParams }) {
                   </p>
                 </div>
 
-                <div className="mt-5 flex items-center gap-2">
-                  <Link
-                    href={`/dashboard/reading/test/${test.id}`}
-                    className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
-                  >
-                    {latest?.status === 'in_progress'
-                      ? 'Resume'
-                      : latest?.status === 'completed'
-                        ? 'Retake'
-                        : 'Start test'}
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
+                <div className="mt-5 flex flex-col gap-2">
+                  <div className="flex items-center gap-2">
+                    <Link
+                      href={`/dashboard/reading/test/${test.id}?mode=practice`}
+                      className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
+                    >
+                      Practice
+                    </Link>
+                    <Link
+                      href={`/dashboard/reading/test/${test.id}?mode=strict`}
+                      className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border border-danger/40 bg-danger/10 px-3 text-xs font-semibold text-danger hover:bg-danger/15"
+                    >
+                      Strict Mode
+                    </Link>
+                  </div>
                   {latest?.status === 'completed' && (
                     <Link
                       href={`/dashboard/reading/results/${latest.id}`}
-                      className="inline-flex h-9 items-center rounded-xl border border-border px-3 text-xs font-medium hover:bg-muted"
+                      className="inline-flex h-8 w-full items-center justify-center rounded-xl border border-border px-3 text-xs font-medium hover:bg-muted"
                     >
                       Results
                     </Link>

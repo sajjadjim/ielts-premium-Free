@@ -143,29 +143,44 @@ export default async function ReadingDashboardPage() {
                     </p>
                   </div>
 
-                  <div className="mt-5 flex items-center justify-between gap-2">
+                  <div className="mt-5 flex flex-col gap-2">
                     {latest?.status === 'in_progress' ? (
-                      <Link
-                        href={`/dashboard/reading/test/${test.id}`}
-                        className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-amber-500 px-3 text-xs font-semibold text-white hover:bg-amber-600"
-                      >
-                        Resume test
-                        <ArrowRight className="h-3.5 w-3.5" />
-                      </Link>
+                      <div className="flex items-center gap-2">
+                        <Link
+                          href={`/dashboard/reading/test/${test.id}?mode=practice`}
+                          className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-500 px-3 text-xs font-semibold text-white hover:bg-amber-600"
+                        >
+                          Resume Practice
+                        </Link>
+                        <Link
+                          href={`/dashboard/reading/test/${test.id}?mode=strict`}
+                          className="inline-flex h-9 items-center justify-center rounded-xl border border-danger/40 bg-danger/10 px-3 text-xs font-semibold text-danger hover:bg-danger/15"
+                        >
+                          Strict
+                        </Link>
+                      </div>
                     ) : (
                       <>
-                        <Link
-                          href={`/dashboard/reading/test/${test.id}`}
-                          className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
-                        >
-                          {latest?.status === 'completed' ? 'Retake test' : 'Start test'}
-                        </Link>
+                        <div className="flex items-center gap-2">
+                          <Link
+                            href={`/dashboard/reading/test/${test.id}?mode=practice`}
+                            className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
+                          >
+                            Practice Mode
+                          </Link>
+                          <Link
+                            href={`/dashboard/reading/test/${test.id}?mode=strict`}
+                            className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border border-danger/40 bg-danger/10 px-3 text-xs font-semibold text-danger hover:bg-danger/15"
+                          >
+                            Strict Mode
+                          </Link>
+                        </div>
                         {latest?.status === 'completed' && (
                           <Link
                             href={`/dashboard/reading/results/${latest.id}`}
-                            className="inline-flex h-9 items-center justify-center rounded-xl border border-border px-3 text-xs font-medium hover:bg-muted"
+                            className="inline-flex h-8 w-full items-center justify-center rounded-xl border border-border px-3 text-xs font-medium hover:bg-muted"
                           >
-                            Results
+                            View latest results
                           </Link>
                         )}
                       </>

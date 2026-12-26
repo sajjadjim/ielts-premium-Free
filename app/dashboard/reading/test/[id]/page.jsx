@@ -10,8 +10,10 @@ export const metadata = {
   title: 'Reading Exam',
 };
 
-export default async function ReadingExamPage({ params }) {
+export default async function ReadingExamPage({ params, searchParams }) {
   const { id } = await params;
+  const query = await searchParams;
+  const initialMode = query?.mode === 'strict' ? 'strict' : 'practice';
   const { supabase } = await requireUser();
   const examData = await getReadingTestForExam(supabase, id);
 
@@ -53,6 +55,7 @@ export default async function ReadingExamPage({ params }) {
       questions={examData.questions}
       attempt={attemptRes.attempt}
       initialResponses={attemptRes.responses}
+      initialMode={initialMode}
     />
   );
 }

@@ -23,6 +23,7 @@ export function ReadingQuestionCard({
   onChange,
   onToggleFlag,
   isFocused = false,
+  strictMode = false,
 }) {
   const options = question.options;
   const wordLimit = options?.word_limit || null;
@@ -204,6 +205,13 @@ export function ReadingQuestionCard({
               wordLimit ? `Type your answer (${wordLimit.toLowerCase()})...` : 'Type your answer...'
             }
             aria-label={`Answer for question ${question.question_order}`}
+            spellCheck={!strictMode}
+            autoCorrect={strictMode ? 'off' : undefined}
+            autoCapitalize={strictMode ? 'off' : undefined}
+            autoComplete={strictMode ? 'off' : undefined}
+            data-gramm={strictMode ? 'false' : undefined}
+            data-enable-grammarly={strictMode ? 'false' : undefined}
+            data-lt-active={strictMode ? 'false' : undefined}
           />
         )}
       </div>

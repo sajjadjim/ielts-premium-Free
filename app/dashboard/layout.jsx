@@ -1,6 +1,7 @@
 import { requireUser } from '@/lib/services/auth.service';
 import { DashboardShell } from '@/components/dashboard/dashboard-shell';
 import { FirebaseTokenSync } from '@/components/providers/firebase-token-sync';
+import { ActiveStudyTracker } from '@/components/providers/active-study-tracker';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,6 +25,7 @@ export default async function DashboardLayout({ children }) {
   return (
     <>
       <FirebaseTokenSync />
+      <ActiveStudyTracker />
       <DashboardShell
         user={user}
         profile={profile}

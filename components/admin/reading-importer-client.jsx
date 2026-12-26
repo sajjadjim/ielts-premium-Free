@@ -262,6 +262,36 @@ export function ReadingImporterClient({ initialJob = null }) {
         </div>
       )}
 
+      {/* Visual 4-Step Import Progress Guide */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {[
+          { step: '1', label: 'Paste & Analyze', done: Boolean(parsed) },
+          { step: '2', label: 'Review & Edit', done: Boolean(parsed) },
+          { step: '3', label: 'Save to Supabase', done: Boolean(testId) },
+          { step: '4', label: 'Answer Keys & Publish', done: false },
+        ].map((item) => (
+          <div
+            key={item.step}
+            className={cn(
+              'flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium',
+              item.done
+                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                : 'border-border bg-card text-muted-foreground'
+            )}
+          >
+            <span
+              className={cn(
+                'flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold',
+                item.done ? 'bg-emerald-500 text-white' : 'bg-muted text-foreground'
+              )}
+            >
+              {item.done ? '✓' : item.step}
+            </span>
+            <span className="truncate">{item.label}</span>
+          </div>
+        ))}
+      </div>
+
       {/* Step 1: Test Metadata + Plain-Text Paste Editor */}
       <Card className="p-6 space-y-5">
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -393,6 +423,34 @@ export function ReadingImporterClient({ initialJob = null }) {
       {/* Step 3–5: Parsed Summary, Preview Tabs & Inline Editor */}
       {parsed && summary && (
         <div className="space-y-4">
+          {/* Clear Next-Step Action Banner */}
+          <Card className="border-primary/30 bg-primary/5 p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm font-semibold text-foreground">
+                {testId
+                  ? 'Saved in Supabase as a draft! Next: add Answer Keys or click Publish.'
+                  : 'Test parsed! Next step: click "Save as draft" to store it in Supabase.'}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {testId
+                  ? 'Students will see this test at /dashboard/reading as soon as you publish it.'
+                  : 'You can edit any passage, instruction, or question in the tabs below before or after saving.'}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Button onClick={handleSaveDraft} disabled={isPending} size="sm">
+                {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                {testId ? 'Update Draft in Supabase' : 'Save as draft'}
+              </Button>
+              {testId && (
+                <Button onClick={handlePublish} variant="accent" size="sm" disabled={isPending}>
+                  <Rocket className="h-4 w-4" />
+                  Publish to Students
+                </Button>
+              )}
+            </div>
+          </Card>
+
           {/* Parsing Summary Strip */}
           <Card className="p-6">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">

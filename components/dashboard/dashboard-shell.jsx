@@ -87,6 +87,10 @@ export function DashboardShell({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  const isExamRoute =
+    /^\/dashboard\/reading\/test\/[^/]+/.test(pathname || '') ||
+    /^\/dashboard\/writing\/task\/[^/]+/.test(pathname || '');
+
   const isActive = (item) => {
     if (item.exact) return pathname === item.href;
     return pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -194,6 +198,16 @@ export function DashboardShell({
       </div>
     </div>
   );
+
+  // Distraction-free full-screen exam layout: auto-hide sidebar & top bar so
+  // passages and questions have maximum horizontal and vertical space.
+  if (isExamRoute) {
+    return (
+      <div className="min-h-screen w-full bg-background">
+        {children}
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen bg-background">
