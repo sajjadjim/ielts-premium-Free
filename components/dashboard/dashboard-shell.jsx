@@ -61,6 +61,7 @@ const ACCOUNT_NAV = [
 export function DashboardShell({
   user,
   profile,
+  isAdmin: isAdminProp = false,
   unreadNotifications = 0,
   recentNotifications = [],
   children,
@@ -93,7 +94,7 @@ export function DashboardShell({
 
   const displayName = profile?.full_name || user?.user_metadata?.full_name || user?.email || 'Student';
   const avatarUrl = profile?.avatar_url || user?.user_metadata?.avatar_url || null;
-  const isAdmin = profile?.role === 'admin';
+  const isAdmin = Boolean(isAdminProp || profile?.role === 'admin');
 
   const handleSignOut = async () => {
     try {

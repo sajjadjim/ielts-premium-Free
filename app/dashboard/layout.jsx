@@ -5,7 +5,7 @@ import { FirebaseTokenSync } from '@/components/providers/firebase-token-sync';
 export const dynamic = 'force-dynamic';
 
 export default async function DashboardLayout({ children }) {
-  const { supabase, user, profile } = await requireUser();
+  const { supabase, user, profile, isAdmin } = await requireUser();
 
   const [unreadRes, recentRes] = await Promise.all([
     supabase
@@ -27,6 +27,7 @@ export default async function DashboardLayout({ children }) {
       <DashboardShell
         user={user}
         profile={profile}
+        isAdmin={isAdmin}
         unreadNotifications={unreadRes.count || 0}
         recentNotifications={recentRes.data || []}
       >

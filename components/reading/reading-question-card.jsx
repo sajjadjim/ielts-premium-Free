@@ -6,9 +6,12 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils/format';
 import { READING_QUESTION_TYPES } from '@/lib/constants/platform';
 
-const TYPE_LABELS = Object.fromEntries(
-  READING_QUESTION_TYPES.map((t) => [t.id, t.label])
-);
+const TYPE_LABELS = {
+  ...Object.fromEntries(READING_QUESTION_TYPES.map((t) => [t.id, t.label])),
+  multiple_choice_single: 'Multiple Choice',
+  multiple_choice_multiple: 'Multiple Choice (Multiple)',
+  diagram_labelling: 'Diagram Labelling',
+};
 
 /**
  * Renders any of the 14 IELTS Reading question types cleanly.
@@ -44,7 +47,11 @@ export function ReadingQuestionCard({
   ].includes(question.question_type) && choices && choices.length > 0;
 
   const isRadioChoice =
-    question.question_type === 'multiple_choice' && choices && choices.length > 0;
+    ['multiple_choice', 'multiple_choice_single', 'multiple_choice_multiple'].includes(
+      question.question_type
+    ) &&
+    choices &&
+    choices.length > 0;
 
   const defaultTfngChoices = isTfng
     ? [
